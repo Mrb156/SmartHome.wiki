@@ -13,7 +13,20 @@ A **Color Picker** oldalon található egy color picker, mellyen szín állítha
 A **Heating** oldalon egy hőmérsékletszabályzó, és a jelenlegi hőmérséklet látható.
 
 ## Forráskód struktúrája, és kódleírás
-A *lib* mappában találhatóak a fájlok, és mappák, amik nekünk szükségesek. Ezeket fogom felsorolni elérési útjuk szerint.
+A *lib* mappában találhatóak a fájlok, és mappák, amik nekünk szükségesek. Ezeket fogom felsorolni elérési útjuk szerint.  
+Az egyik legfontosabb fájl a projektben a *pubspec.yaml*. Ez tartalmazza az összes külső beimportálandó könyvtárakat, melyeket az app igénybe vesz. Ez a projekt mappájában, kívül található.
+#### pubspec.yaml
+Most csak azokat a könyvtárakat jelenítem meg, melyek nem automatikusan, a projekt létrehozásakor kerülnek bele a fájlba, hanem manuálisan kell beírni őket. A nevük mellett a verziók láthatók. Ezek beimportálása a megfelelő fájlba, mindig a fájl legtetején történjen meg!
+```
+  cloud_firestore: ^2.5.3
+  flutter_colorpicker: ^0.6.0
+  firebase_database: ^8.0.1
+  firebase_core: ^1.8.0
+  sleek_circular_slider: ^2.0.1
+  flutter_circular_slider : 
+  flutter_local_notifications: ^9.0.2
+  rxdart: ^0.27.1
+```
 
 ### /lib/objects
 Itt található fájlok tartalmazzák azokat az objektumokat, melyek megjelennek az alkalmazás oldalain. _buttons.dart_-ban vannak a gombok, _cards.dart_-ban pedig a kártyák, de főleg csak a biztonsági értések kártyája.
@@ -96,6 +109,10 @@ A services mappa tartalmazza főleg azokat a fájlokat, és függvényeket, mely
 A függvények egy osztályban vannak összegyűjtve, amely csak formaság, és az átláthatóság miatt van, mivel nincsenek kihasználva előnyei.
 
 #### realtimeDatabaseService.dart
+Szükséges importálni a megfelelő package-t ahhoz, hogy tudjuk használni a Firebase által nyújtott függvényeket.
+```
+import 'package:firebase_database/firebase_database.dart';
+```
 Elsőkörben inicializálni kell egy "referenciát", amely eléri az adatbázis API-ját, ezt el kell tárolni egy változóban, és arra kell hivatkozni elérési úttal.
 ```
 final databaseReference = FirebaseDatabase.instance.reference();
@@ -166,3 +183,17 @@ Ez frissíti a kívánt hőmérsékletet a termosztáthoz az adatbázisban.
     await databaseReference.child('Control/Heating/').update({'Temp': temp});
   }
 ```
+**Meg kell még említeni a fő fájlban, hogy miket kell importálni, beszélni kell a pubspec-ről.**
+
+### /lib/pages
+Ebben a mappában találhatóak azoka fájlok, melyekben az alkalmazásban megjelenő oldalak vannak. Az app struktúráját tekintve három fő oldalra tagolható. A **Color Picker**, a **Home**, és a **Heating**. Ezek működése a felhasználói dokumentációban van részletezve, most a leíró kódjukra koncentrálok. 
+
+#### colorPicker2.dart
+Tekintsünk el a névhasználattól, nem ő az első verziója az oldalnak. Ez a fájl tartalmazza a color pickert. Ezen az oldalon lehet beállítani a LED csík színét, fényerőt. Ezek mellett pedig ki, és bekapcsolni lehet, valamint manuális vezérlésről átállítani automatikus vezérlésre. Utóbbi esetében a LED adaptálódik a külső fényviszonyokhoz. Lehet választani két mód között. Egyik esetében a bekapcsol, amint a fény egy bizonyos érték alá esik, másik arra való, hogy folyamatosan kövesse a változó fényviszonyokat.
+
+
+#### homePage.dart
+Ebben található az app kezdőoldala, mely megjelenik megnyitás után. Itt a biztonsági rendszer kontrollja található. Itt jelennek meg a biztonsági értesítések, melyek akkor érkeznek, ha a rendszer valamilyen mozgást érzékelt. Természetesen ez is kikapcsolható, hiszen ha otthon vagyunk nem szeretnénk, hogy folyamatosan riasszon. 
+
+#### heating.dart
+A termosztátot ez a fájl tartalmazza. Mutatja a jelenlegi hőmérsékletet, és beállítható a kívánt érték is. Amint a hőmérséklet eléri ezt a kívánt értéket, az alkalmazás értesítést küld. A rendzser képes a páratartalmat is mérni, és ezt is megjeleníti a felület.
