@@ -40,7 +40,7 @@ A kódban a kommenteléseket érdemes elolvasgatni, ezek segítik a fejlesztő m
 
 ---
 # Hardver:
-
+![bekot](https://github.com/Mrb156/SmartHome/blob/main/wiki%20pages/bekotesVegleges.PNG)
 ## **Komponensek:**
 1. Board: ESP8266
 2. Breadboard: 3 db(*ez az alappanel, ide csatlakozik az összes komponens*)
