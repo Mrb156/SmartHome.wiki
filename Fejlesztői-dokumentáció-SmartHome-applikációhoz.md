@@ -226,7 +226,154 @@ Az automatikus fényerőállítás bekapcsolásához a függvény.
 
 
 **Meg kell még említeni a fő fájlban, hogy miket kell importálni, beszélni kell a pubspec-ről.**
+### /lib/main.dart
+A main.dart a program belépési pontja, innen kezdi el felépíteni a programot. Itt találhatók azok a függvények a fájl elején, melyek az értesítések fogadását szolgálják. A fájl nagy részét ezek teszik ki. Alap témázás történik itt még, illetve, hogy melyik az az oldal, amit megjelenítsen, esetünkben ez a moderHome.dart.
+```
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:smart_home/colors.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:smart_home/pages/homePage.dart';
+import 'package:smart_home/pages/moderHome.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  print('Handling a background message ${message.messageId}');
+  print(message.data);
+  flutterLocalNotificationsPlugin.show(
+      message.data.hashCode,
+      message.data['title'],
+      message.data['body'],
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          channel.id,
+          channel.name,
+          channelDescription: channel.description,
+        ),
+      ));
+}
+
+const AndroidNotificationChannel channel = AndroidNotificationChannel(
+  'high_importance_channel', // id
+  'High Importance Notifications', // title
+  description:
+      'This channel is used for important notifications.', // description
+  importance: Importance.high,
+);
+
+final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+    FlutterLocalNotificationsPlugin();
+
+//a main a program belépő pontja
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+/////////////////
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  await flutterLocalNotificationsPlugin
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>()
+      ?.createNotificationChannel(channel);
+////////////////
+  runApp(MyApp());
+}
+
+class MyApp extends StatefulWidget {
+  MyApp({Key? key}) : super(key: key);
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  //////////////
+  final DatabaseReference _database = FirebaseDatabase().reference();
+  FirebaseMessaging? _fcm;
+  String? message;
+  String? token;
+
+////////////////////
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    var initialzationSettingsAndroid =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+    var initializationSettings =
+        InitializationSettings(android: initialzationSettingsAndroid);
+    flutterLocalNotificationsPlugin.initialize(initializationSettings);
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      RemoteNotification? notification = message.notification;
+      AndroidNotification? android = message.notification?.android;
+      if (notification != null && android != null) {
+        flutterLocalNotificationsPlugin.show(
+            notification.hashCode,
+            notification.title,
+            notification.body,
+            NotificationDetails(
+              android: AndroidNotificationDetails(
+                channel.id,
+                channel.name,
+                channelDescription: channel.description,
+                icon: android.smallIcon,
+              ),
+            ));
+      }
+    });
+    getToken();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+          fontFamily: GoogleFonts.raleway().fontFamily,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          textTheme: TextTheme(
+            bodyText1: TextStyle(),
+            bodyText2: TextStyle(),
+          ).apply(bodyColor: MyColors.primaryBlack)),
+      title: 'Smart Home Control',
+      home: MaterialHome(),
+    );
+  }
+
+  getToken() async {
+    token = await FirebaseMessaging.instance.getToken();
+    setState(() {
+      token = token;
+    });
+    final DatabaseReference _database = FirebaseDatabase().reference();
+    _database.child('fcm-token/${token}').set({"token": token});
+  }
+}
+
+```
+### /lib/colors.dart
+Ebben a fájlban vannak az előre létrehozott színek, színkkóddal, vagy épp előre beállított színekkel. Emellett pedig egy áttűnés, mely a  főoldalon látható.
+```
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+class MyColors {
+  static Color primaryBlack = Color(0xff16121f);
+  static Color background = Colors.grey.shade50;
+  static Color middleGrey = Color(0xff848082);
+  static Color secondGrey = Colors.grey.shade200;
+}
+
+BoxDecoration linearDec = BoxDecoration(
+    gradient: LinearGradient(
+        colors: [Color(0xFFd6d6d6), Color(0xFFfafafa)],
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter));
+
+```
 ### /lib/pages
 Ebben a mappában találhatóak azoka fájlok, melyekben az alkalmazásban megjelenő oldalak vannak. Az app struktúráját tekintve három fő oldalra tagolható. A **Color Picker**, a **moderHome**, és a **Heating**. Ezek működése a felhasználói dokumentációban van részletezve, most a leíró kódjukra koncentrálok. 
 
@@ -807,4 +954,242 @@ class _AlertPageState extends State<AlertPage> {
 
 
 #### heating.dart
-A termosztátot ez a fájl tartalmazza. Mutatja a jelenlegi hőmérsékletet, és beállítható a kívánt érték is. Amint a hőmérséklet eléri ezt a kívánt értéket, az alkalmazás értesítést küld. A rendszer képes a páratartalmat is mérni, és ezt is megjeleníti a felület.
+A termosztátot ez a fájl tartalmazza. Mutatja a jelenlegi hőmérsékletet, és beállítható a kívánt érték is. Amint a hőmérséklet eléri ezt a kívánt értéket, az alkalmazás értesítést küld. A rendszer képes a páratartalmat is mérni, és ezt is megjeleníti a felület. 
+```
+import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/material.dart';
+import 'package:sleek_circular_slider/sleek_circular_slider.dart';
+import 'package:smart_home/colors.dart';
+import 'package:smart_home/objects/appBar.dart';
+import 'package:smart_home/objects/buttons.dart';
+import 'package:smart_home/objects/cards.dart';
+import 'package:smart_home/services/realtimeDatabaseService.dart';
+import 'dart:math' as math;
+
+//ebben a fájlban található a termosztát vezérlő oldala
+class Heating extends StatefulWidget {
+  const Heating({Key? key}) : super(key: key);
+
+  @override
+  _HeatingState createState() => _HeatingState();
+}
+
+class _HeatingState extends State<Heating> {
+  double temp = 0;
+  bool? tempState;
+  Map<dynamic, dynamic>? tempData;
+
+  //lekérjük a legutóbb beállított kívánt hőmérsékletet
+  //
+  Future getTemp() async {
+    await realTimeDatabase()
+        .databaseReference
+        .child('Control/Heating/Temp')
+        .once()
+        .then((DataSnapshot snapshot) {
+      temp = (snapshot.value).toDouble();
+    });
+  }
+
+  Future checkTempState() async {
+    await realTimeDatabase()
+        .databaseReference
+        .child('Control/Heating/On')
+        .once()
+        .then((DataSnapshot snapshot) {
+      tempState = snapshot.value;
+    });
+  }
+
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    getTemp();
+    checkTempState();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    //stream-et haszálunk, hogy állandóan változó hőmérséklet megjelenjen
+    return LayoutBuilder(
+        builder: (context, BoxConstraints constraints) => Scaffold(
+              // backgroundColor: Colors.transparent,
+              appBar: PreferredSize(
+                child: appBar(
+                  leading: Padding(
+                    padding: EdgeInsets.only(left: constraints.maxWidth * 0.03),
+                    child: GestureDetector(
+                      child: Icon(
+                        Icons.arrow_back_outlined,
+                        color: MyColors.primaryBlack,
+                        size: constraints.maxHeight * 0.04,
+                      ),
+                      onTap: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                  title: '',
+                ),
+                preferredSize: Size.fromHeight(constraints.maxHeight * 0.07),
+              ),
+              body: StreamBuilder(
+                  stream: realTimeDatabase()
+                      .databaseReference
+                      .child('Control/Heating/')
+                      .onValue,
+                  builder: (context, AsyncSnapshot snapshot) {
+                    if (snapshot.hasData) {
+                      tempData = snapshot.data.snapshot.value;
+                      return Center(
+                        child: Column(
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: EdgeInsets.all(
+                                    constraints.maxHeight * 0.02),
+                                child: Title(
+                                    color: Colors.black,
+                                    child: Text(
+                                      'Hőmérsékélet',
+                                      style: TextStyle(
+                                          fontSize:
+                                              constraints.maxHeight * 0.04),
+                                    )),
+                              ),
+                            ),
+                            AbsorbPointer(
+                              absorbing: !tempData!['On'],
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                    vertical: constraints.maxHeight * 0.02),
+                                child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Center(
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.grey,
+                                                  offset:
+                                                      Offset(0.0, 10), //(x,y)
+                                                  blurRadius: 9,
+                                                ),
+                                                BoxShadow(
+                                                  color: Colors.grey.shade100,
+                                                  offset:
+                                                      Offset(-10, 0), //(x,y)
+                                                  blurRadius: 9,
+                                                ),
+                                              ],
+                                              color: MyColors.background,
+                                              shape: BoxShape.circle),
+                                          height: constraints.maxHeight * 0.27,
+                                        ),
+                                      ),
+                                      Center(
+                                        child: SleekCircularSlider(
+                                            appearance:
+                                                CircularSliderAppearance(
+                                                    customWidths: CustomSliderWidths(
+                                                        trackWidth: constraints
+                                                                .maxWidth *
+                                                            0.002,
+                                                        progressBarWidth:
+                                                            constraints
+                                                                    .maxWidth *
+                                                                0.014,
+                                                        handlerSize: constraints
+                                                                .maxWidth *
+                                                            0.03),
+                                                    customColors: CustomSliderColors(
+                                                        trackColor:
+                                                            MyColors.middleGrey,
+                                                        progressBarColor:
+                                                            MyColors
+                                                                .primaryBlack,
+                                                        dotColor: MyColors
+                                                            .primaryBlack,
+                                                        hideShadow: true),
+                                                    angleRange: 360,
+                                                    size: constraints.maxWidth *
+                                                        0.7,
+                                                    infoProperties:
+                                                        InfoProperties(modifier:
+                                                            (double value) {
+                                                      final roundedValue = value
+                                                          .toStringAsFixed(1);
+                                                      return '$roundedValue °C';
+                                                    })),
+                                            min: 0,
+                                            max: 40,
+                                            initialValue: temp,
+                                            onChange: (double value) {
+                                              realTimeDatabase().updateTemp(
+                                                  double.parse(value
+                                                      .toStringAsFixed(1)));
+                                            }),
+                                      )
+                                    ]),
+                              ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                TempPropCard(
+                                    constraints: constraints,
+                                    dataType: 'hőmérséklet',
+                                    data: '${tempData!['currTemp']}°C'),
+                                TempPropCard(
+                                    constraints: constraints,
+                                    dataType: 'páratartalom',
+                                    data: '${tempData!['Humidity']}%')
+                              ],
+                            ),
+                            Padding(
+                              padding:
+                                  EdgeInsets.all(constraints.maxHeight * 0.05),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    tempState == false ? 'Turn on' : 'Turn off',
+                                    style: TextStyle(
+                                        fontSize: constraints.maxHeight * 0.03),
+                                  ),
+                                  Transform.scale(
+                                    scale: constraints.maxWidth * 0.0045,
+                                    child: Switch(
+                                      activeColor: Colors.white,
+                                      activeTrackColor: MyColors.primaryBlack,
+                                      inactiveTrackColor: MyColors.secondGrey,
+                                      value: tempData!['On'],
+                                      onChanged: (bool value) {
+                                        setState(() {
+                                          tempState = value;
+                                        });
+                                        realTimeDatabase().turnTempOnOff();
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // SizedBox(
+                            //   height: constraints.maxHeight * 0.06,
+                            // )
+                          ],
+                        ),
+                      );
+                    } else {
+                      return const Center(
+                        child: CircularProgressIndicator(),
+                      );
+                    }
+                  }),
+            ));
+  }
+}
+```
